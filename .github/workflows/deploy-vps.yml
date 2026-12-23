@@ -91,7 +91,7 @@ jobs:
             sed -i '/^CRM_IMAGE=/d' .env
             echo "CRM_IMAGE=$IMAGE" >> .env
             echo "$GIT_SHA" > .deployed-sha
-            docker compose pull
+            docker pull "$IMAGE"
             docker compose up -d --remove-orphans
             docker image prune -f
             sleep 15
@@ -140,7 +140,7 @@ jobs:
             sed -i '/^CRM_IMAGE=/d' .env
             echo "CRM_IMAGE=$IMAGE" >> .env
             echo "$GIT_SHA" > .deployed-sha
-            docker compose pull
+            docker pull "$IMAGE"
             docker compose up -d --remove-orphans
             docker compose up -d --force-recreate --no-deps gateway
             docker image prune -f
