@@ -130,7 +130,8 @@ services:
     image: docker.n8n.io/n8nio/n8n:latest
     restart: unless-stopped
     environment:
-      - NODE_OPTIONS=--max-old-space-size=256
+      - NODE_OPTIONS=--max-old-space-size=320
+      - N8N_RUNNERS_ENABLED=false
       - N8N_HOST=127.0.0.1
       - N8N_PORT=5678
       - N8N_PROTOCOL=http
@@ -145,8 +146,8 @@ services:
       - n8n_data:/home/node/.n8n
     networks:
       - crm2
-    mem_limit: 384m
-    memswap_limit: 640m
+    mem_limit: 448m
+    memswap_limit: 768m
     security_opt:
       - no-new-privileges:true
     logging:
