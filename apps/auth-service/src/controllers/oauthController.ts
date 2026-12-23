@@ -114,7 +114,7 @@ export async function googleAuthCallback(req: Request, res: Response) {
     const token = authService.generateToken(user._id);
     res.cookie("auth_token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === NODE_ENVS.PRODUCTION,
+      secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : process.env.NODE_ENV === NODE_ENVS.PRODUCTION,
       sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
       path: "/",
