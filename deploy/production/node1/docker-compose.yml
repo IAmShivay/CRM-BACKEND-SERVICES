@@ -1,0 +1,145 @@
+# micro-1 (10.0.1.177 / 129.154.45.177): public edge + 5 stateless services.
+# Stateful services (MongoDB, Redis) and the other 5 services live on micro-2 and
+# are reached through the WireGuard-free SSH mesh tunnel bound on 172.17.0.1.
+name: crm-node1
+
+x-node: &node
+  image: ${CRM_IMAGE:-crm-backend:bundle}
+  restart: unless-stopped
+  env_file: .env
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  mem_limit: 160m
+  memswap_limit: 320m
+  networks:
+    - crm1
+  logging:
+    driver: json-file
+    options:
+      max-size: "5m"
+      max-file: "3"
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:$$PORT/api/health >/dev/null || exit 1"]
+    interval: 30s
+    timeout: 5s
+    start_period: 20s
+    retries: 3
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - crm1
+    depends_on:
+      gateway:
+        condition: service_healthy
+    mem_limit: 64m
+    memswap_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    environment:
+      - NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx
+      - NGINX_ENVSUBST_FILTER=^CORS_ORIGIN_REGEX$$
+      - CORS_ORIGIN_REGEX=${CORS_ORIGIN_REGEX:-https?://129\.154\.45\.177(:[0-9]+)?}
+    volumes:
+      - ./nginx.conf:/etc/nginx/templates/nginx.conf.template:ro
+    networks:
+      - crm1
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      sales-service:
+        condition: service_healthy
+      hr-service:
+        condition: service_healthy
+      whatsapp-service:
+        condition: service_healthy
+      social-service:
+        condition: service_healthy
+    mem_limit: 48m
+    memswap_limit: 96m
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  auth-service:
+    <<: *node
+    working_dir: /app/apps/auth-service
+    command: ["node", "dist/server.js"]
+    environment:
+      - SERVICE_NAME=auth-service
+      - PORT=8001
+      - NODE_OPTIONS=--max-old-space-size=96
+
+  sales-service:
+    <<: *node
+    working_dir: /app/apps/sales-service
+    command: ["node", "dist/server.js"]
+    environment:
+      - SERVICE_NAME=sales-service
+      - PORT=8002
+      - NODE_OPTIONS=--max-old-space-size=96
+
+  hr-service:
+    <<: *node
+    working_dir: /app/apps/hr-service
+    command: ["node", "dist/server.js"]
+    environment:
+      - SERVICE_NAME=hr-service
+      - PORT=8003
+      - NODE_OPTIONS=--max-old-space-size=96
+
+  whatsapp-service:
+    <<: *node
+    working_dir: /app/apps/whatsapp-service
+    command: ["node", "dist/server.js"]
+    environment:
+      - SERVICE_NAME=whatsapp-service
+      - PORT=8004
+      - NODE_OPTIONS=--max-old-space-size=96
+
+  social-service:
+    <<: *node
+    working_dir: /app/apps/social-service
+    command: ["node", "dist/server.js"]
+    environment:
+      - SERVICE_NAME=social-service
+      - PORT=8005
+      - NODE_OPTIONS=--max-old-space-size=96
+
+networks:
+  crm1:
+    name: crm1
+
+volumes:
+  caddy_data:
+  caddy_config:

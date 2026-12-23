@@ -1,0 +1,13 @@
+# IP-only edge for now. When the domain is ready replace :80 with {$DOMAIN}
+# and Caddy will obtain/renew the TLS certificate automatically.
+:80 {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy gateway:80
+	}
+
+	handle {
+		respond "CRM API gateway" 200
+	}
+}

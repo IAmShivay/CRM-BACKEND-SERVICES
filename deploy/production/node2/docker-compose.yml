@@ -1,0 +1,135 @@
+# micro-2 (10.0.1.164 / 129.225.74.124): data plane (Redis; MongoDB is Atlas) and the
+# remaining 5 services. Nothing except SSH is exposed publicly; MongoDB
+# and Redis are bound to 127.0.0.1 and reached from micro-1 through the SSH tunnel.
+name: crm-node2
+
+x-node: &node
+  image: ${CRM_IMAGE:-crm-backend:bundle}
+  restart: unless-stopped
+  env_file: .env
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  mem_limit: 160m
+  memswap_limit: 320m
+  networks:
+    - crm2
+  logging:
+    driver: json-file
+    options:
+      max-size: "5m"
+      max-file: "3"
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:$$PORT/api/health >/dev/null || exit 1"]
+    interval: 30s
+    timeout: 5s
+    start_period: 20s
+    retries: 3
+
+services:
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    networks:
+      - crm2
+    mem_limit: 96m
+    memswap_limit: 192m
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  billing-service:
+    <<: *node
+    ports:
+      - "127.0.0.1:8006:8006"
+    working_dir: /app/apps/billing-service
+    command: ["node", "dist/server.js"]
+    environment:
+      - SERVICE_NAME=billing-service
+      - PORT=8006
+      - NODE_OPTIONS=--max-old-space-size=96
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  marketing-service:
+    <<: *node
+    ports:
+      - "127.0.0.1:8007:8007"
+    working_dir: /app/apps/marketing-service
+    command: ["node", "dist/server.js"]
+    environment:
+      - SERVICE_NAME=marketing-service
+      - PORT=8007
+      - NODE_OPTIONS=--max-old-space-size=96
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  collaboration-service:
+    <<: *node
+    ports:
+      - "127.0.0.1:8008:8008"
+    working_dir: /app/apps/collaboration-service
+    command: ["node", "dist/server.js"]
+    environment:
+      - SERVICE_NAME=collaboration-service
+      - PORT=8008
+      - NODE_OPTIONS=--max-old-space-size=96
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  analytics-service:
+    <<: *node
+    ports:
+      - "127.0.0.1:8009:8009"
+    working_dir: /app/apps/analytics-service
+    command: ["node", "dist/server.js"]
+    environment:
+      - SERVICE_NAME=analytics-service
+      - PORT=8009
+      - NODE_OPTIONS=--max-old-space-size=96
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  cms-service:
+    <<: *node
+    ports:
+      - "127.0.0.1:8010:8010"
+    working_dir: /app/apps/cms-service
+    command: ["node", "dist/server.js"]
+    environment:
+      - SERVICE_NAME=cms-service
+      - PORT=8010
+      - NODE_OPTIONS=--max-old-space-size=96
+    depends_on:
+      redis:
+        condition: service_healthy
+
+
+networks:
+  crm2:
+    name: crm2
+
+volumes:
+  redis_data:

@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1.7
+# Single-artifact build of the whole backend monorepo.
+# One image, ten entrypoints: docker compose runs apps/<service>/dist/server.js
+# with a different working directory per container.
+FROM node:20-alpine AS builder
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+
+COPY package.json package-lock.json turbo.json ./
+COPY apps ./apps
+COPY packages ./packages
+
+RUN npm ci --no-audit --no-fund
+RUN npx turbo run build --filter='./apps/*' --filter='./packages/*'
+# Drop build-time dependencies; keep only production modules.
+RUN npm prune --omit=dev --no-audit --no-fund && npm cache clean --force
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+RUN addgroup --system --gid 1001 appgroup && \
+    adduser --system --uid 1001 appuser
+
+COPY --from=builder --chown=appuser:appgroup /app/node_modules ./node_modules
+COPY --from=builder --chown=appuser:appgroup /app/package.json ./package.json
+COPY --from=builder --chown=appuser:appgroup /app/packages ./packages
+COPY --from=builder --chown=appuser:appgroup /app/apps ./apps
+
+USER appuser
+CMD ["node", "apps/auth-service/dist/server.js"]
