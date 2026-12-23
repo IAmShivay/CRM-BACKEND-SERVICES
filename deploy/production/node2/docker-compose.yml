@@ -1,5 +1,5 @@
-# micro-2 (10.0.1.164 / 129.225.74.124): data plane (MongoDB + Redis) and the
-# remaining 5 services + n8n. Nothing except SSH is exposed publicly; MongoDB
+# micro-2 (10.0.1.164 / 129.225.74.124): data plane (Redis; MongoDB is Atlas) and the
+# remaining 5 services. Nothing except SSH is exposed publicly; MongoDB
 # and Redis are bound to 127.0.0.1 and reached from micro-1 through the SSH tunnel.
 name: crm-node2
 
@@ -126,40 +126,6 @@ services:
       redis:
         condition: service_healthy
 
-  n8n:
-    image: n8nio/n8n:1.76.1
-    restart: unless-stopped
-    environment:
-      - NODE_OPTIONS=--max-old-space-size=320
-      - N8N_HOST=127.0.0.1
-      - N8N_PORT=5678
-      - N8N_PROTOCOL=http
-      - N8N_BASIC_AUTH_ACTIVE=true
-      - N8N_BASIC_AUTH_USER=admin
-      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD}
-      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
-      - N8N_DIAGNOSTICS_ENABLED=false
-      - GENERIC_TIMEZONE=Asia/Kolkata
-      - TZ=Asia/Kolkata
-    volumes:
-      - n8n_data:/home/node/.n8n
-    networks:
-      - crm2
-    mem_limit: 448m
-    memswap_limit: 768m
-    security_opt:
-      - no-new-privileges:true
-    logging:
-      driver: json-file
-      options:
-        max-size: "5m"
-        max-file: "3"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null || exit 1"]
-      interval: 30s
-      timeout: 10s
-      start_period: 90s
-      retries: 5
 
 networks:
   crm2:
@@ -167,4 +133,3 @@ networks:
 
 volumes:
   redis_data:
-  n8n_data:
