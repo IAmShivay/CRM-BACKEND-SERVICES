@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { Request, Response } from "express";
 import logger from "@crm-platform/logger";
 import { AuthService } from "../services/AuthService";
+import { invalidateCachedPermissions } from "@crm-platform/auth-middleware";
 import {
   Invitation,
   WorkspaceMember,
@@ -263,6 +264,7 @@ export async function acceptInvite(req: Request, res: Response) {
       joinedAt: new Date(),
     });
     await member.save();
+    await invalidateCachedPermissions(String(user._id), String(invitation.workspaceId));
 
     invitation.status = "accepted";
     invitation.acceptedAt = new Date();
@@ -381,6 +383,7 @@ export async function acceptWithRegistration(req: Request, res: Response) {
       invitedBy: invitation.invitedBy,
       joinedAt: new Date(),
     }).save();
+    await invalidateCachedPermissions(String(user._id), String(invitation.workspaceId));
 
     invitation.status = "accepted";
     invitation.acceptedAt = new Date();

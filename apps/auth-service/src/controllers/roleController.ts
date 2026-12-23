@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import logger from "@crm-platform/logger";
 import { Role, WorkspaceMember } from "../models";
+import { invalidateWorkspacePermissions } from "@crm-platform/auth-middleware";
 
 export async function getRoles(req: Request, res: Response) {
   try {
@@ -199,6 +200,7 @@ export async function updateRole(req: Request, res: Response) {
     }
 
     await role.save();
+    await invalidateWorkspacePermissions(String(workspaceId));
 
     logger.info("Role updated", { workspaceId, roleId });
 
@@ -266,6 +268,7 @@ export async function deleteRole(req: Request, res: Response) {
     }
 
     await Role.findByIdAndDelete(roleId);
+    await invalidateWorkspacePermissions(String(workspaceId));
 
     logger.info("Role deleted", { workspaceId, roleId });
 

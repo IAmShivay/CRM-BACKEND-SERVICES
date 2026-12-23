@@ -1,6 +1,19 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
+import {
+  getCachedPermissions,
+  invalidateCachedPermissions,
+  invalidateWorkspacePermissions,
+  setCachedPermissions,
+  type CachedPermissions,
+} from "./cache";
+
+export {
+  invalidateCachedPermissions,
+  invalidateWorkspacePermissions,
+};
+
 export interface JwtPayload {
   userId: string;
   iat?: number;
@@ -69,34 +82,49 @@ export function requirePermission(permission: string) {
     const wid = workspaceId as string;
     const uid = req.user.userId;
 
-    const membership = await db.collection("workspacemembers").findOne({
-      $or: [
-        { workspaceId: wid, userId: uid },
-        { workspaceId: new ObjectId(wid), userId: new ObjectId(uid) },
-      ],
-      status: "active",
-    });
+    // Resolve membership + permissions from Redis first; fall back to MongoDB.
+    let resolved: CachedPermissions | null = await getCachedPermissions(uid, wid);
 
-    if (!membership) {
+    if (!resolved) {
+      const membership = await db.collection("workspacemembers").findOne({
+        $or: [
+          { workspaceId: wid, userId: uid },
+          { workspaceId: new ObjectId(wid), userId: new ObjectId(uid) },
+        ],
+        status: "active",
+      });
+
+      if (!membership) {
+        resolved = { member: false, roleName: "", permissions: [] };
+      } else {
+        let userPermissions: string[] = [];
+        let roleName = "";
+
+        if (membership.roleId) {
+          const roleId = membership.roleId;
+          const role = await db.collection("roles").findOne({
+            $or: [
+              { _id: roleId },
+              { _id: new ObjectId(roleId.toString()) },
+            ],
+          });
+          if (role) {
+            userPermissions = role.permissions || [];
+            roleName = role.name || "";
+          }
+        }
+
+        resolved = { member: true, roleName, permissions: userPermissions };
+      }
+
+      await setCachedPermissions(uid, wid, resolved);
+    }
+
+    if (!resolved.member) {
       return res.status(403).json({ message: "Access denied" });
     }
 
-    let userPermissions: string[] = [];
-    let roleName = "";
-
-    if (membership.roleId) {
-      const roleId = membership.roleId;
-      const role = await db.collection("roles").findOne({
-        $or: [
-          { _id: roleId },
-          { _id: new ObjectId(roleId.toString()) },
-        ],
-      });
-      if (role) {
-        userPermissions = role.permissions || [];
-        roleName = role.name || "";
-      }
-    }
+    const { permissions: userPermissions, roleName } = resolved;
 
     if (
       userPermissions.includes("*:*") ||

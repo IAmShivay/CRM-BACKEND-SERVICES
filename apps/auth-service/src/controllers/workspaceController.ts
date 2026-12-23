@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import logger from "@crm-platform/logger";
 import { Workspace, WorkspaceMember, Role } from "../models";
 import { checkPlanLimit } from "../services/billingClient";
+import { invalidateCachedPermissions } from "@crm-platform/auth-middleware";
 
 export async function getWorkspaceById(req: Request, res: Response) {
   try {
@@ -471,6 +472,7 @@ export async function updateMember(req: Request, res: Response) {
 
     member.roleId = roleId;
     await member.save();
+    await invalidateCachedPermissions(String(targetUserId), String(workspaceId));
 
     logger.info("Member role updated", {
       workspaceId,
@@ -541,6 +543,10 @@ export async function removeMember(req: Request, res: Response) {
 
     targetMembership.status = "removed";
     await targetMembership.save();
+    await invalidateCachedPermissions(
+      String((targetMembership.userId as any)._id),
+      String(workspaceId)
+    );
 
     const removedUserName =
       (targetMembership.userId as any).fullName ||
