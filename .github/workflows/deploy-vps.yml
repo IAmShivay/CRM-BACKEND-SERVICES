@@ -54,7 +54,6 @@ jobs:
     name: Deploy data plane + services (micro-2)
     needs: build
     runs-on: ubuntu-latest
-    environment: production
     permissions:
       contents: read
       packages: read
@@ -102,7 +101,6 @@ jobs:
     name: Deploy edge + services (micro-1)
     needs: deploy-node2
     runs-on: ubuntu-latest
-    environment: production
     permissions:
       contents: read
       packages: read
