@@ -79,7 +79,7 @@ export const getInvoices = async (req: Request, res: Response) => {
 
     const [invoices, total] = await Promise.all([
       Invoice.find(query)
-        .select("invoiceNumber type status customerName customerEmail contactId invoiceDate dueDate grandTotal amountPaid amountDue currency createdAt")
+        .select("invoiceNumber type status customerName customerEmail customerPhone contactId invoiceDate dueDate items subtotal totalDiscount taxableAmount cgst sgst igst totalTax roundOff grandTotal amountPaid amountDue currency placeOfSupply isInterState reverseCharge paymentTerms notes createdAt")
         .populate("contactId", CONTACT_FIELDS)
         .sort(sortOption)
         .skip(skip)
