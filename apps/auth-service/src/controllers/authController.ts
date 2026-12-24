@@ -389,7 +389,7 @@ export async function verify(req: Request, res: Response) {
     }
 
     const role = await Role.findById(member?.roleId);
-    res.json({ valid: true, user: user.toJSON(), workspace: member?.workspaceId, role });
+    res.json({ valid: true, user: user.toJSON(), workspace: member?.workspaceId, role, token: req.cookies?.auth_token });
   } catch (error) {
     logger.error("Verify error", { error });
     return res.status(500).json({ valid: false });

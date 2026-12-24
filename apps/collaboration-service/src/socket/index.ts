@@ -326,7 +326,22 @@ export function initSocketServer(httpServer: HttpServer): Server {
   const server = new Server(httpServer, {
     path: SOCKET_PATH,
     addTrailingSlash: false,
-    cors: { origin: origins, methods: ["GET", "POST"], credentials: true },
+    cors: {
+      origin: (origin, callback) => {
+        // Allow configured origins plus Vercel preview/production deployments.
+        if (
+          !origin ||
+          origins.includes(origin) ||
+          /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
+        ) {
+          callback(null, true);
+        } else {
+          callback(null, false);
+        }
+      },
+      methods: ["GET", "POST"],
+      credentials: true,
+    },
     transports: ["websocket", "polling"],
     pingTimeout: SOCKET_PING_TIMEOUT_MS,
     pingInterval: SOCKET_PING_INTERVAL_MS,

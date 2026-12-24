@@ -25,7 +25,10 @@ export const getNotifications = async (req: Request, res: Response) => {
 
     res.json({
       success: true,
-      notifications,
+      notifications: notifications.map((n: any) => {
+        const obj = n.toJSON();
+        return { ...obj, timestamp: obj.createdAt, read: obj.isRead };
+      }),
       unreadCount,
       pagination: {
         page: pageNum,

@@ -1,6 +1,19 @@
-# IP-only edge for now. When the domain is ready replace :80 with {$DOMAIN}
-# and Caddy will obtain/renew the TLS certificate automatically.
-:80 {
+# Temporary HTTPS endpoint using sslip.io (valid Let's Encrypt cert).
+# Replace with the real API domain when ready.
+129-154-45-177.sslip.io {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy gateway:80
+	}
+
+	handle {
+		respond "CRM API gateway" 200
+	}
+}
+
+# Plain HTTP on the raw IP kept for backwards compatibility with existing configs.
+http://129.154.45.177 {
 	encode gzip
 
 	handle /api/* {
